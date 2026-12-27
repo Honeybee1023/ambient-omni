@@ -10,6 +10,7 @@
 #       CURVE_MIMG     total length in Mimg (default 20.48 = 40 snapshots of 512 kimg). Raising it later
 #                      and resubmitting continues exactly where the run stopped.
 #       CURVE_LR_RAMP  LR warm-up in kimg (default 100; a scaled-down copy of a run scales it by the same factor)
+#       CURVE_SNAP     snapshot every N ticks of 64 kimg (default 8 = 512 kimg; shortfull.sh uses 2 = 128 kimg)
 #       CURVE_EXTRA    extra train.py flags (Ambient-o arm: --cls_ema_window=1, as every *_ambo run)
 #
 # Settings are EDM's 64x64 recipe (FFHQ/AFHQv2-64, Karras et al. 2022, Table 7 + README), every one passed
@@ -118,7 +119,7 @@ python -m torch.distributed.run --standalone --nproc_per_node="$NGPU" train.py \
     --cond=0 --arch=ddpmpp --precond=edm --cres=1,2,2,2 \
     --batch=256 --lr=2e-4 --lr_rampup_kimg="${CURVE_LR_RAMP:-100}" --ema=0.5 \
     --dropout="$CURVE_DROPOUT" --augment=0.15 --clip=1.0 --fp16=0 \
-    --tick=64 --snap=8 --dump=8 \
+    --tick=64 --snap="${CURVE_SNAP:-8}" --dump=8 \
     --corruption_probability=0.0 --noise_config=identity --s_max=4 \
     --cache=False --workers=8 --duration="$MIMG" --seed="${CURVE_SEED:-0}" \
     "${SCHED_ARG[@]}" $RESUME ${CURVE_EXTRA:-} &
