@@ -127,6 +127,7 @@ def compute_scheduled_sigma_min(t_schedule, progress):
 
 
 PER_GROUP_OFF_SIGMA = 999.0   # the sentinel: never eligible at any sampled sigma
+EXACT_LEVELS = False          # set by training_loop(ambient_target='floor'): per-group levels 0 and 1 mean exactly 0 / never
 
 
 def group_of(fname):
@@ -163,6 +164,10 @@ def per_group_state(spec, progress):
         return ('annot', None)
     if value == 'off':
         return ('off', None)
+    if EXACT_LEVELS and float(value) <= 0.0:
+        return ('T', 0.0)              # level 0 = every noise level (no clip to t = 0.001, i.e. sigma 0.0074)
+    if EXACT_LEVELS and float(value) >= 1.0:
+        return ('off', None)           # level 1 = never (no clip to t = 0.999, i.e. sigma 12.3), as on ImageNet
     return ('T', compute_scheduled_sigma_min({'type': 'static', 't_start': float(value)}, progress))
 
 
@@ -277,9 +282,13 @@ def training_loop(
     cls_ema_window      = 32,
     overwrite_cls_labels_path = None, # if not None, the labels are read from this file instead of the dataset
     crop_size           = None,
+    ambient_target      = 'legacy', # 'floor': ambient target = the image's noise floor (Ambient-o paper, ImageNet code)
     sampler_kwargs = {},
     t_schedule          = None,     # Dynamic T schedule config dict, None = use annotations as-is.
 ):
+    global EXACT_LEVELS
+    EXACT_LEVELS = (ambient_target == 'floor')
+    dist.print0(f'ambient_target = {ambient_target} (exact per-group levels: {EXACT_LEVELS})')
     # Initialize.
     start_time = time.time()
     np.random.seed((seed * dist.get_world_size() + dist.get_rank()) % (1 << 31))
@@ -734,11 +743,20 @@ def training_loop(
                 
                 batch_annotations = [annotations[x] for x in dataset_item['filename']]
 
-                sigma_tn = torch.tensor([min(x[0], x[1]) for x in batch_annotations], device=device)
+                if ambient_target == 'floor':
+                    # Ambient-o (paper Sec. 3.1, App. E; our ImageNet code): a low-quality image used at sigma_t above
+                    # its floor is noised to the floor and the loss targets that noised image. With crops (sigma_max
+                    # > 0) the original rule is kept.
+                    sigma_tn = torch.tensor([x[0] if x[1] == 0 else min(x[0], x[1]) for x in batch_annotations], device=device)
+                else:
+                    sigma_tn = torch.tensor([min(x[0], x[1]) for x in batch_annotations], device=device)
                 sigma_t = torch.tensor([dataset_sampler.sampled_sigmas[x] for x in dataset_item['filename']], device=device)
 
                 # ambient-crops: this means that the image is used in the (0, t_min) range
                 sigma_tn = torch.where(sigma_tn > sigma_t, torch.zeros_like(sigma_tn), sigma_tn)
+                if os.environ.get('AMBIENT_DEBUG') == '1' and cur_tick < 2 and round_idx == 0 and dist.get_rank() == 0:
+                    for fn, a, st, stn in list(zip(dataset_item['filename'], batch_annotations, sigma_t.tolist(), sigma_tn.tolist()))[:12]:
+                        print(f'AMBIENT_DEBUG tick {cur_tick} {fn} ann={tuple(round(float(v), 4) for v in a)} sigma_t={st:.4f} sigma_tn={stn:.4f}')
 
                 x0, augment_labels = augment_pipe(images) if augment_pipe is not None else (images, None)
                 x_tn = x0 + dataset_item["noise"].to(device).to(images.dtype) * sigma_tn[:, None, None, None]

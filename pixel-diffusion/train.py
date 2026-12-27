@@ -97,6 +97,7 @@ def parse_int_list(s):
 @click.option('--cls_ema_window', help='EMA window for the classifier', type=int, default=32, show_default=True)
 @click.option("--overwrite_cls_labels_path", help="Path to the file where the labels are stored", type=str, default=None)
 @click.option("--crop_size", help="Crop size", type=int, default=None)
+@click.option('--ambient_target', help='Ambient loss target level for low-quality images: "floor" = noised to their noise floor, as in the Ambient-o paper and our ImageNet code; "legacy" = min(floor, crop sigma_max), which is 0 without crops (plain loss on the corrupted image; all runs before 2026-12-27)', type=click.Choice(['legacy', 'floor']), default='legacy', show_default=True)
 
 # Sampler related
 @click.option('--s_max', help='s_max for the infinite sampler', type=float, default=None, show_default=True)
@@ -133,6 +134,7 @@ def main(**kwargs):
     c.cls_ema_window = opts.cls_ema_window
     c.overwrite_cls_labels_path = opts.overwrite_cls_labels_path
     c.crop_size = opts.crop_size
+    c.ambient_target = opts.ambient_target
     c.t_schedule = json.loads(opts.t_schedule) if opts.t_schedule else None
     c.lr_rampup_kimg = opts.lr_rampup_kimg
     c.dataset_kwargs = dnnlib.EasyDict(path=opts.data, use_labels=opts.cond, 
