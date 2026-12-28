@@ -23,6 +23,7 @@ export HF_HOME=${AMBIENT_BASE}/.cache/huggingface TORCH_HOME=${AMBIENT_BASE}/.ca
 export MASTER_ADDR=localhost MASTER_PORT=$((33000 + RANDOM % 900))
 cd "${AMBIENT_BASE}/ambient-omni/pixel-diffusion" || exit 1
 RUNDIR="${AMBIENT_BASE}/train_outputs/curve/${NAME}"
+if [ -n "${CUDA_VISIBLE_DEVICES:-}" ]; then NPROC=$(echo "$CUDA_VISIBLE_DEVICES" | tr , "\n" | grep -c .); else NPROC=$(nvidia-smi -L 2>/dev/null | grep -c GPU); fi; [ "${NPROC:-0}" -ge 1 ] || NPROC=1   # generation on every visible GPU: per-seed noise, same 40 batches of 250, same images for any count
 OUT="${AMBIENT_BASE}/generated/curve/${NAME}"
 KEEP="${OUT}/samples"
 mkdir -p "$OUT" "$KEEP" "${AMBIENT_BASE}/generated/curve/refstats"
@@ -67,7 +68,7 @@ for pkl in $(ls -1 "$RUNDIR"/network-snapshot-*.pkl 2>/dev/null | sort -V); do
     [ "${CURVE_EVAL_NOWAIT:-0}" != 1 ] && [ $(( $(date +%s) - $(stat -c %Y "$pkl") )) -lt 120 ] && continue
     echo "--- $NAME @ ${k} kimg | $(date +%T) ---"
     rm -rf "$TMP"; mkdir -p "$TMP/gen"
-    python -m torch.distributed.run --standalone --nproc_per_node=1 generate.py \
+    python -m torch.distributed.run --standalone --nproc_per_node="$NPROC" generate.py \
         --network="$pkl" --outdir="$TMP/gen" --seeds=0-$((NGEN - 1)) --batch=250 --steps=40 >/dev/null || { echo "ERROR: generate $k"; continue; }
     python eval_fid.py --gen_path="$TMP/gen" --ref_stats="$R1" --batch_size=250 --out_path="$TMP/fid1.json" >/dev/null || { echo "ERROR: fid $k"; continue; }
     [ -n "$R2" ] && python eval_fid.py --gen_path="$TMP/gen" --ref_stats="$R2" --batch_size=250 --out_path="$TMP/fid2.json" >/dev/null

@@ -14,7 +14,7 @@ B=${AMBIENT_BASE:-$(cd "$(dirname "$0")/../.." && pwd)}
 REPO=$B/ambient-omni/pixel-diffusion; LOG=$B/train_logs/pareto; mkdir -p $LOG/scripts
 X='--exclude=node[4004,4007-4008,4600,5003-5005,5101,5103-5104,5106,5202-5204],node5500-c1,node5501-c1,node5502-c1,node5600-c1,node5601-c1,node5602-c1,node5700-c1,node5701-c1,node5702-c1,node5800-c1,node5801-c1,node5802-c1'
 PART=${RR_PART:-mit_normal_gpu,mit_preemptable}     # ops/sloan_filler.sh (Mac) adds ou_sloan_gpu as our 12 slots free up
-G1="$X -p $PART --gres=gpu:1 -c 8 --mem=96G -t 06:00:00"
+G1="$X -p $PART --gres=gpu:2 -c 16 --mem=96G -t 06:00:00"   # scoring: 2 GPUs (~18 min per snapshot)
 G2="$X -p $PART --gres=gpu:2 -c 16 --mem=128G --requeue --signal=B:USR1@2700 -t 06:00:00"
 cfg() {
   case $1 in

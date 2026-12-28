@@ -16,7 +16,7 @@ B=${AMBIENT_BASE:-$(cd "$(dirname "$0")/../.." && pwd)}
 DIV=${SF_DIV:-4}
 REPO=$B/ambient-omni/pixel-diffusion; LOG=$B/train_logs/pareto; mkdir -p $LOG/scripts
 X='--exclude=node[4004,4007-4008,4600,5003-5005,5101,5103-5104,5106,5202-5204],node5500-c1,node5501-c1,node5502-c1,node5600-c1,node5601-c1,node5602-c1,node5700-c1,node5701-c1,node5702-c1,node5800-c1,node5801-c1,node5802-c1'
-G1="$X -p ${SF_PART:-ou_sloan_gpu,mit_normal_gpu,mit_preemptable} --gres=gpu:1 -c 8 --mem=96G -t 06:00:00"
+G1="$X -p ${SF_PART:-ou_sloan_gpu,mit_normal_gpu,mit_preemptable} --gres=gpu:2 -c 16 --mem=96G -t 06:00:00"   # scoring: 2 GPUs (~18 min per snapshot)
 G2="$X -p ${SF_PART:-ou_sloan_gpu,mit_normal_gpu,mit_preemptable} --gres=gpu:2 -c 16 --mem=128G --requeue --signal=B:USR1@2700 -t 06:00:00"
 cfg() {  # sets T SRC SCHED DROP REF REF2 KEY
   case $1 in
@@ -50,10 +50,10 @@ trap 'kill -USR1 \$P' USR1
 wait \$P; rc=\$?; while kill -0 \$P 2>/dev/null; do wait \$P; rc=\$?; done
 [ \$rc -eq 0 ] || exit \$rc
 [ -f $B/train_outputs/curve/$n/network-snapshot-$(printf %06d $L).pkl ] || exit 0    # requeued: not trained yet
-if [ \$SECONDS -gt 12600 ]; then   # under 2.5 h left in this 6-h job: score in a 1-GPU job of its own
+if [ \$SECONDS -gt 8000 ]; then   # under 3.8 h left (12 snapshots x ~18 min) in this 6-h job: score in a 2-GPU job of its own
   sbatch $G1 -J ev_$n -o $LOG/ev_$n-%j.out --wrap "exec bash $ev"; exit 0
 fi
-CUDA_VISIBLE_DEVICES=\${CUDA_VISIBLE_DEVICES%%,*} bash $ev
+bash $ev
 SH
     echo "$n $(sbatch --parsable $G2 -J $n -o $LOG/$n-%j.out --wrap "exec bash $p")"
   done
