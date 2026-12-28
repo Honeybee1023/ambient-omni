@@ -54,7 +54,7 @@ R2=""; [ -n "${CURVE_REF2:-}" ] && { R2=$(refstats "$CURVE_REF2") || exit 1; }
 DEFER_BELOW=0; DEFERRED=""
 [ "${CURVE_EVAL_DEFER:-1}" = 1 ] && [ -n "${CURVE_FINAL_KIMG:-}" ] && [ -z "$SUF" ] && [ -n "${SLURM_JOB_ID:-}" ] \
     && DEFER_BELOW=$((CURVE_FINAL_KIMG / 2))
-for pkl in $(ls -1 "$RUNDIR"/network-snapshot-*.pkl 2>/dev/null | sort -V); do
+for pkl in $(ls -1 "$RUNDIR"/network-snapshot-*.pkl 2>/dev/null | sort -rV); do   # newest first: a time limit never costs the final snapshot
     k=$(basename "$pkl" .pkl | sed 's/network-snapshot-0*//'); k=${k:-0}
     [ "$k" -eq 0 ] && continue
     if [ -n "${CURVE_EVAL_KIMGS:-}" ] && ! [[ " ${CURVE_EVAL_KIMGS} " == *" $k "* ]]; then continue; fi
