@@ -164,7 +164,9 @@ cython_debug/
 
 
 *EVALS.txt
-noise_configs/
+noise_configs/*
+!noise_configs/__init__.py
+!noise_configs/identity.py
 *.ipynb
 
 # ===============================================================
