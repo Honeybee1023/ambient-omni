@@ -36,6 +36,7 @@ submit() {
     n=$(name $ds $i); p=$LOG/scripts/$n.sh
     [ -f $B/generated/curve/$n/k$(printf %06d $L).json ] && { echo "$n scored"; continue; }
     squeue -h -u $USER -n $n -o %i | grep -q . && { echo "$n queued"; continue; }
+    [ -f $B/train_outputs/curve/$n/network-snapshot-$(printf %06d $L).pkl ] && { echo "$n trained (scoring: ev_$n)"; continue; }
     e="export AMBIENT_BASE=$B CURVE_DATA=$SRC CURVE_SCHED=file:$SCHED/s$i.json CURVE_DROPOUT=$DROP CURVE_MIMG=$(awk "BEGIN{print $L/1000}")"
     e="$e CURVE_LR_RAMP=$((100 / DIV)) CURVE_SNAP=$SNAP CURVE_SEED=0 CURVE_EXTRA= CURVE_REF=$REF CURVE_REF2=$REF2 CURVE_MIND_REF2=0"
     e="$e CURVE_EVAL_RESUBMIT=0 CURVE_EVAL_NOWAIT=1 CURVE_EVAL_DEFER=0 CURVE_FINAL_KIMG=$L CURVE_EVAL_KIMGS=\"$KS\""
