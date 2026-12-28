@@ -47,6 +47,9 @@ case "$GPU0" in
             echo "ERROR: $NAME is not cleared for B200 GPUs; torch 2.6 cannot run here"; exit 1
         fi ;;
     *"RTX PRO 6000"*) echo "ERROR: RTX PRO 6000 GPUs are not used (see run_curve.sh)"; exit 1 ;;
+    *) CC=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1)
+       if [ "${CC%%.*}" -ge 10 ] 2>/dev/null; then   # any other Blackwell card (B300, ...): torch 2.6 has no kernels
+           echo "ERROR: $GPU0 (compute capability $CC) is not supported by envs/ambient (torch 2.6)"; exit 1; fi ;;
 esac
 export PYTHONPATH=${AMBIENT_BASE}/ambient-omni/pixel-diffusion
 export HF_HOME=${AMBIENT_BASE}/.cache/huggingface TORCH_HOME=${AMBIENT_BASE}/.cache/torch
