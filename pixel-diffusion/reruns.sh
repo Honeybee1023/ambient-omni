@@ -27,6 +27,7 @@ cfg() {
 job() {  # $1 name, $2 data, $3 sched, $4 extra, $5 total kimg, $6 seed
   local n=$1 K=$5 p=$LOG/scripts/$1.sh e ks
   squeue -h -u $USER -n $n -o %i | grep -q . && { echo "$n queued"; return; }
+  [ -f $B/generated/curve/$n/RUNS_ELSEWHERE ] && { echo "$n runs on another cluster ($(cat $B/generated/curve/$n/RUNS_ELSEWHERE))"; return; }
   [ -f $B/generated/curve/$n/k$(printf %06d $K).json ] && { echo "$n scored"; return; }
   e="export AMBIENT_BASE=$B CURVE_DATA=$2 CURVE_SCHED=$3 CURVE_EXTRA=$4 CURVE_DROPOUT=$DROP CURVE_MIMG=$(awk "BEGIN{print $K/1000}")"
   e="$e CURVE_LR_RAMP=100 CURVE_SEED=$6 CURVE_AMBIENT=floor CURVE_REF=$REF CURVE_REF2=$REF2 CURVE_MIND_REF2=0"
