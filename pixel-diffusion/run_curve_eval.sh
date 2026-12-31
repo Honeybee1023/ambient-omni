@@ -25,6 +25,9 @@ cd "${AMBIENT_BASE}/ambient-omni/pixel-diffusion" || exit 1
 RUNDIR="${AMBIENT_BASE}/train_outputs/curve/${NAME}"
 if [ -n "${CUDA_VISIBLE_DEVICES:-}" ]; then NPROC=$(echo "$CUDA_VISIBLE_DEVICES" | tr , "\n" | grep -c .); else NPROC=$(nvidia-smi -L 2>/dev/null | grep -c GPU); fi; [ "${NPROC:-0}" -ge 1 ] || NPROC=1   # generation on every visible GPU: per-seed noise, same 40 batches of 250, same images for any count
 OUT="${AMBIENT_BASE}/generated/curve/${NAME}"
+if [ -z "${CURVE_EVAL_INNER:-}" ] && grep -qx "$NAME" "${AMBIENT_BASE}/generated/curve/refine_runs.txt" 2>/dev/null; then
+    exec bash "${AMBIENT_BASE}/ambient-omni/pixel-diffusion/score_refine.sh" "$NAME"   # coarse-to-fine, same argmin (score_plan.py)
+fi
 KEEP="${OUT}/samples"
 mkdir -p "$OUT" "$KEEP" "${AMBIENT_BASE}/generated/curve/refstats"
 TMP=${TMPDIR:-/tmp}/curve_${NAME}_$$
